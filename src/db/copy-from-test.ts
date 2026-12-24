@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import Database from 'better-sqlite3';
 import { count } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema.js';
 import type { Db } from './client.js';
+import { openSqlite } from './open.js';
 import { ADVANCED_SAFETY_SETTING_KEYS } from '../engine/cooldown.js';
 import type { CopyFromTestResultDto, CopyFromTestStatusDto } from '../shared/types.js';
 
@@ -24,7 +24,7 @@ interface SourceCounts {
 }
 
 function openSourceReadOnly(sourceDbPath: string) {
-  const sqlite = new Database(sourceDbPath, { readonly: true, fileMustExist: true });
+  const sqlite = openSqlite(sourceDbPath, { readonly: true, fileMustExist: true });
   const db = drizzle(sqlite, { schema });
   return { db, close: () => sqlite.close() };
 }

@@ -116,6 +116,10 @@ export const engineState = sqliteTable(
     successStreak: integer('success_streak').notNull().default(0),
     slowRepliesLeft: integer('slow_replies_left').notNull().default(0),
     lastError: text('last_error'),
+    // The user's wish (Start pressed, Stop not pressed), so a server restart can resume.
+    shouldRun: integer('should_run', { mode: 'boolean' }).notNull().default(false),
+    lockOwner: text('lock_owner'),
+    lockExpiresAt: integer('lock_expires_at', { mode: 'timestamp_ms' }),
   },
   (table) => [
     check('engine_state_single_row', sql`${table.id} = 1`),

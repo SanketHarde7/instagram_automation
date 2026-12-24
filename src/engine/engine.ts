@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { engineState, events } from '../db/schema.js';
@@ -23,6 +24,12 @@ import {
   MAX_CONSECUTIVE_SEND_FAILURES,
   type EngineStateRow,
 } from './cooldown.js';
+import {
+  acquireEngineLock,
+  LOCK_HEARTBEAT_MS,
+  LOCK_RETRY_MS,
+  releaseEngineLock,
+} from './lock.js';
 import {
   dispatchNextComment,
   matchPendingComments,
@@ -68,6 +75,10 @@ export interface EngineStatus {
 export interface Engine {
   start(): Promise<EngineStatus>;
   stop(): Promise<EngineStatus>;
+  /** Stops for a server restart: remembers that the user wants the engine running. */
+  shutdown(): Promise<void>;
+  /** Starts again after a restart, only if it was running and nothing is holding it. */
+  autoResume(): Promise<void>;
   resume(): Promise<EngineStatus>;
   getStatus(): EngineStatus;
   isRunning(): boolean;
@@ -110,6 +121,7 @@ export function createEngine(options: EngineOptions): Engine {
     uncertainRetryMs = DEFAULT_UNCERTAIN_RETRY_MS,
   } = options;
 
+  const lockOwner = randomUUID();
   let loopPromise: Promise<void> | null = null;
   let abortController: AbortController | null = null;
   let tokenInfo: TokenInfo | null = null;
@@ -378,7 +390,13 @@ export function createEngine(options: EngineOptions): Engine {
         dryRun,
         now,
         checkBackoffMap,
+        confirmLock: () => acquireEngineLock(db, lockOwner, now()),
       });
+
+      // Return to the supervisor, which waits for the lock before doing anything else.
+      if (outcome.kind === 'lock_lost') {
+        return;
+      }
 
       if (outcome.kind === 'connection_error') {
         waitingForConnection = true;
@@ -515,6 +533,73 @@ export function createEngine(options: EngineOptions): Engine {
     }
   }
 
+  /**
+   * Runs the loop only while holding the lock. An unexpected error (for example the
+   * hosted database being unreachable) restarts the loop after a delay, which also
+   * re-checks any comment left in `sending`.
+   */
+  async function supervise(signal: AbortSignal): Promise<void> {
+    // Helper prevents TS from narrowing signal.aborted to `false` across awaits.
+    const isAborted = (): boolean => signal.aborted;
+    let crashes = 0;
+    let waitingLogged = false;
+    while (!isAborted()) {
+      let delayMs: number;
+      try {
+        if (!acquireEngineLock(db, lockOwner, now())) {
+          if (!waitingLogged) {
+            logEvent(db, 'warn', 'Another copy of the app is sending. Waiting for it to stop.', now());
+            waitingLogged = true;
+          }
+          await sleep(LOCK_RETRY_MS, signal);
+          continue;
+        }
+        waitingLogged = false;
+        const heartbeat = setInterval(() => {
+          try {
+            acquireEngineLock(db, lockOwner, now());
+          } catch {
+            // The loop and confirmLock report database trouble; nothing is sent without the lock.
+          }
+        }, LOCK_HEARTBEAT_MS);
+        try {
+          await runLoop(signal);
+        } finally {
+          clearInterval(heartbeat);
+        }
+        const state = getEngineState(db);
+        // A normal return while running means the lock was lost: wait for it again.
+        if (isAborted() || state.status !== 'running') {
+          return;
+        }
+        delayMs = LOCK_RETRY_MS;
+      } catch (error) {
+        crashes += 1;
+        delayMs = computeTempRetryBackoffMs(crashes);
+        const message = error instanceof Error ? error.message : String(error);
+        try {
+          logEvent(db, 'error', `Engine error, retrying: ${message}`, new Date());
+        } catch {
+          console.error(`Engine error, retrying: ${message}`);
+        }
+      }
+      await sleep(delayMs, signal);
+    }
+  }
+
+  function setShouldRun(shouldRun: boolean): void {
+    db.update(engineState).set({ shouldRun }).where(eq(engineState.id, 1)).run();
+  }
+
+  async function haltLoop(): Promise<void> {
+    const activeLoop = loopPromise;
+    abortController?.abort();
+    if (activeLoop !== null) {
+      await activeLoop;
+    }
+    releaseEngineLock(db, lockOwner);
+  }
+
   function launchLoop(): void {
     // Synchronous guard ensures calling start() twice never spawns two loops.
     if (loopPromise !== null) {
@@ -524,7 +609,7 @@ export function createEngine(options: EngineOptions): Engine {
     const controller = new AbortController();
     abortController = controller;
 
-    const currentRun = runLoop(controller.signal).finally(() => {
+    const currentRun = supervise(controller.signal).finally(() => {
       if (abortController === controller) {
         abortController = null;
       }
@@ -537,7 +622,7 @@ export function createEngine(options: EngineOptions): Engine {
     loopPromise = currentRun;
   }
 
-  return {
+  const engine: Engine = {
     start(): Promise<EngineStatus> {
       if (loopPromise !== null) {
         return Promise.resolve(getStatus());
@@ -554,6 +639,7 @@ export function createEngine(options: EngineOptions): Engine {
         return Promise.resolve(getStatus());
       }
 
+      setShouldRun(true);
       if (state.status === 'stopped') {
         setStatusRunning();
       }
@@ -563,19 +649,27 @@ export function createEngine(options: EngineOptions): Engine {
     },
 
     async stop(): Promise<EngineStatus> {
-      const activeLoop = loopPromise;
-      if (abortController !== null) {
-        abortController.abort();
-      }
-      if (activeLoop !== null) {
-        await activeLoop;
-      }
+      setShouldRun(false);
+      await haltLoop();
 
       // Preserve blocked, cooldown, and paused states so stopping cannot bypass safety holds.
       if (getEngineState(db).status === 'running') {
         db.update(engineState).set({ status: 'stopped' }).where(eq(engineState.id, 1)).run();
       }
       return getStatus();
+    },
+
+    async shutdown(): Promise<void> {
+      await haltLoop();
+    },
+
+    async autoResume(): Promise<void> {
+      const state = getEngineState(db);
+      // Paused and blocked engines need the user; cooldown keeps its own timer.
+      if (state.shouldRun && (state.status === 'running' || state.status === 'cooldown')) {
+        logEvent(db, 'info', 'Server restarted; resuming the engine.', now());
+        await engine.start();
+      }
     },
 
     resume(): Promise<EngineStatus> {
@@ -600,6 +694,7 @@ export function createEngine(options: EngineOptions): Engine {
         logEvent(db, 'info', `Engine resumed from ${previousStatus}.`, now());
       }
 
+      setShouldRun(true);
       launchLoop();
       return Promise.resolve(getStatus());
     },
@@ -626,4 +721,6 @@ export function createEngine(options: EngineOptions): Engine {
       });
     },
   };
+
+  return engine;
 }
