@@ -32,11 +32,20 @@ export interface AppDeps {
   readonly publicUrl?: string | undefined;
 }
 
+// Web files the browser fetches before login, some of them without cookies.
+const PUBLIC_FILES = new Set([
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/sw.js',
+  '/offline.html',
+]);
+
 // Deny by default: a route added later is protected unless it is listed here.
 function isPublicPath(method: string, path: string): boolean {
   if (path.startsWith('/auth/')) return true;
   if (method !== 'GET' && method !== 'HEAD') return false;
-  return path === '/' || path === '/index.html' || path.startsWith('/assets/');
+  return PUBLIC_FILES.has(path) || path.startsWith('/assets/') || path.startsWith('/icons/');
 }
 
 function isAllowedHostHeader(hostHeader: string | undefined, allowedPort: number | undefined): boolean {

@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Square,
+  WifiOff,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -27,6 +28,7 @@ import { DashboardPage } from './pages/Dashboard.js';
 import { ReviewPage } from './pages/Review.js';
 import { RulesPage } from './pages/Rules.js';
 import { SettingsPage } from './pages/Settings.js';
+import { useRefreshOnResume } from './useRefreshOnResume.js';
 
 type Route = 'dashboard' | 'rules' | 'review' | 'comments' | 'settings';
 
@@ -146,14 +148,14 @@ export function App({ onLogout }: { readonly onLogout?: (() => void) | undefined
 
       // Fire desktop notifications only on transitions into blocked or invalid access.
       if (prevStatusRef.current !== null && prevStatusRef.current !== 'blocked' && next.status === 'blocked') {
-        sendDesktopNotification(
+        void sendDesktopNotification(
           'Reply Studio — Replies paused',
           'Instagram restricted replies on your account. Open Reply Studio to check status before resuming.',
         );
       }
       const nextTokenValid = next.token?.isValid ?? null;
       if (prevTokenValidRef.current !== false && nextTokenValid === false) {
-        sendDesktopNotification(
+        void sendDesktopNotification(
           'Reply Studio — Instagram access expired',
           'Your Instagram access token is no longer valid. Update it in .env and restart the server.',
         );
@@ -200,6 +202,7 @@ export function App({ onLogout }: { readonly onLogout?: (() => void) | undefined
       window.clearInterval(timer);
     };
   }, [refreshEngineState]);
+  useRefreshOnResume(refreshEngineState);
 
   const navigate = (
     target: Route,
@@ -228,9 +231,53 @@ export function App({ onLogout }: { readonly onLogout?: (() => void) | undefined
 
   const reviewCount = engineState?.counts.needsReview ?? 0;
 
+  const modeBadge = engineState ? (
+    <div className="sidebar-mode-compact">
+      <Badge
+        tone={engineState.dryRun ? 'warn' : 'danger'}
+        icon={
+          engineState.dryRun ? (
+            <FlaskConical size={12} aria-hidden="true" />
+          ) : (
+            <Radio size={12} aria-hidden="true" />
+          )
+        }
+      >
+        <span className="sidebar-mode-label">{engineState.dryRun ? 'DRY RUN' : 'LIVE'}</span>
+      </Badge>
+    </div>
+  ) : (
+    <Badge tone="neutral">
+      <span className="sidebar-mode-label">Connecting…</span>
+    </Badge>
+  );
+
   return (
     <TooltipProvider>
       <div className="app-shell">
+        <header className="mobile-bar">
+          <span className="sidebar-brand-mark" aria-hidden="true">
+            <MessagesSquare size={15} />
+          </span>
+          <span className="sidebar-brand-name">Reply Studio</span>
+          {engineState ? modeBadge : null}
+          <span className="mobile-bar-status">
+            {stateError ? (
+              <>
+                <WifiOff size={14} style={{ color: 'var(--danger)' }} aria-hidden="true" />
+                <span>Offline</span>
+              </>
+            ) : (
+              renderSidebarEngineStatus(engineState)
+            )}
+          </span>
+          {onLogout ? (
+            <button type="button" className="ui-btn ui-btn-ghost mobile-logout" aria-label="Log out" onClick={onLogout}>
+              <LogOut size={18} aria-hidden="true" />
+            </button>
+          ) : null}
+        </header>
+
         <aside className="sidebar">
           <div className="sidebar-brand">
             <div className="sidebar-brand-row">
@@ -240,28 +287,7 @@ export function App({ onLogout }: { readonly onLogout?: (() => void) | undefined
               <span className="sidebar-brand-name">Reply Studio</span>
             </div>
 
-            {engineState ? (
-              <div className="sidebar-mode-compact">
-                <Badge
-                  tone={engineState.dryRun ? 'warn' : 'danger'}
-                  icon={
-                    engineState.dryRun ? (
-                      <FlaskConical size={12} aria-hidden="true" />
-                    ) : (
-                      <Radio size={12} aria-hidden="true" />
-                    )
-                  }
-                >
-                  <span className="sidebar-mode-label">
-                    {engineState.dryRun ? 'DRY RUN' : 'LIVE'}
-                  </span>
-                </Badge>
-              </div>
-            ) : (
-              <Badge tone="neutral">
-                <span className="sidebar-mode-label">Connecting…</span>
-              </Badge>
-            )}
+            {modeBadge}
           </div>
 
           <nav className="sidebar-nav" aria-label="Primary navigation">

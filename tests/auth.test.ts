@@ -55,6 +55,14 @@ describe('login', () => {
     expect(start.statusCode).toBe(401);
   });
 
+  it('serves the files needed to install the app before login', async () => {
+    const server = await build();
+    for (const url of ['/', '/manifest.webmanifest', '/sw.js', '/offline.html', '/icons/icon-192.png']) {
+      const response = await server.inject({ method: 'GET', url, headers: LOCAL });
+      expect(response.statusCode, url).toBe(404); // not built in tests, but not blocked
+    }
+  });
+
   it('accepts the right password and rejects forged or expired sessions', async () => {
     const server = await build();
     expect((await login(server, 'wrong-password-x')).statusCode).toBe(401);

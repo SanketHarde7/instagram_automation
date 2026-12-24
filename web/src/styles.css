@@ -308,9 +308,9 @@ textarea {
 
   .sidebar-brand-name,
   .nav-label,
-  .sidebar-engine-text,
-  .sidebar-engine-meta,
-  .sidebar-mode-label {
+  .sidebar .sidebar-engine-text,
+  .sidebar .sidebar-engine-meta,
+  .sidebar .sidebar-mode-label {
     display: none;
   }
 
@@ -2228,7 +2228,8 @@ textarea {
 }
 
 .comments-text-cell {
-  max-width: 340px;
+  width: 26%;
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2236,7 +2237,8 @@ textarea {
 }
 
 .comments-reply-cell {
-  max-width: 280px;
+  width: 26%;
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2642,4 +2644,471 @@ textarea {
 .login-card .ui-btn {
   min-height: 44px;
   justify-content: center;
+}
+
+/* ---------- Fixes for long content and small windows (all sizes) ---------- */
+.content-wrap {
+  min-width: 0;
+}
+
+.queue-step {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+.queue-username,
+.activity-msg,
+.ui-field-hint,
+.health-list dd,
+.detail-kv dd {
+  overflow-wrap: anywhere;
+}
+
+.ui-dialog {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.ui-dialog-footer {
+  flex-wrap: wrap;
+}
+
+/* ---------- Phone ---------- */
+.mobile-bar {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --tabbar-space: calc(61px + env(safe-area-inset-bottom));
+  }
+
+  .app-shell {
+    flex-direction: column;
+  }
+
+  /* Top bar: what mode, is it running, log out. */
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: 52px;
+    padding: env(safe-area-inset-top) max(var(--space-3), env(safe-area-inset-right)) 0
+      max(var(--space-3), env(safe-area-inset-left));
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mobile-bar .sidebar-brand-name {
+    font-size: var(--text-sm);
+  }
+
+  .mobile-bar-status {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+  }
+
+  .mobile-logout {
+    width: 44px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  /* The sidebar becomes a bottom tab bar, within reach of a thumb. */
+  .sidebar {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    width: auto;
+    height: auto;
+    flex-direction: row;
+    overflow: visible;
+    padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom));
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .sidebar-brand,
+  .sidebar-footer {
+    display: none;
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .sidebar .nav-link {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    height: 52px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+  }
+
+  .sidebar .nav-label {
+    display: block;
+    flex: none;
+    font-size: 11px;
+  }
+
+  .sidebar .nav-count {
+    right: calc(50% - 24px);
+  }
+
+  .main-area {
+    padding: var(--space-4) var(--space-3) calc(var(--tabbar-space) + var(--space-4));
+  }
+
+  .page-header {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .page-title {
+    font-size: var(--text-lg);
+  }
+
+  .page-purpose {
+    display: none;
+  }
+
+  .page-actions {
+    flex-shrink: 0;
+  }
+
+  .panel,
+  .rule-card,
+  .review-card {
+    padding: var(--space-4);
+  }
+
+  .banner {
+    flex-wrap: wrap;
+  }
+
+  [data-sonner-toaster][data-y-position='bottom'] {
+    bottom: calc(var(--tabbar-space) + var(--space-2)) !important;
+  }
+
+  /* Dashboard */
+  .status-panel-copy {
+    min-width: 0;
+    flex-basis: 100%;
+  }
+
+  .status-panel-actions {
+    width: 100%;
+  }
+
+  .status-panel-actions > * {
+    flex: 1;
+  }
+
+  .status-panel-actions .ui-btn {
+    width: 100%;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Three counts on the first row, two on the second, with no empty cell. */
+  .counts-row {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .count-cell {
+    grid-column: span 2;
+    padding: var(--space-3);
+  }
+
+  .count-cell:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+
+  .count-value {
+    font-size: var(--text-lg);
+  }
+
+  /* Rules */
+  .rules-toolbar,
+  .comments-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rules-search,
+  .rules-count,
+  .comments-search,
+  .comments-filter-reel {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .rules-filter,
+  .comments-filter-status,
+  .comments-filter-reel,
+  .comments-filter-sort {
+    width: auto;
+    min-width: 0;
+  }
+
+  .rules-count {
+    height: auto;
+    margin-left: 0;
+  }
+
+  .rule-card-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rule-card-info {
+    flex: none;
+  }
+
+  .rule-card-controls {
+    justify-content: flex-end;
+  }
+
+  .rule-reply-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rule-reply-item .ig-preview {
+    flex: none;
+  }
+
+  .rule-reply-actions {
+    justify-content: flex-end;
+  }
+
+  /* Comments filters: two short selects side by side, the long one below. */
+  .comments-toolbar .comments-filter-status {
+    order: 1;
+  }
+
+  .comments-toolbar .comments-filter-sort {
+    order: 2;
+  }
+
+  .comments-toolbar .comments-filter-reel {
+    order: 3;
+  }
+
+  /* Review */
+  .review-toolbar-actions,
+  .review-decision-btns {
+    width: 100%;
+  }
+
+  .review-toolbar-actions > *,
+  .review-decision-btns > * {
+    flex: 1;
+  }
+
+  .review-toolbar-actions .ui-btn,
+  .review-decision-btns .ui-btn {
+    width: 100%;
+  }
+
+  /* Settings */
+  .ai-provider-model {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .settings-save-bar {
+    bottom: calc(var(--tabbar-space) + var(--space-2));
+  }
+
+  /* Side panels fill the screen. */
+  .ui-drawer {
+    width: 100vw;
+    border-left: none;
+  }
+
+  .ui-drawer-header {
+    padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) var(--space-3);
+  }
+
+  .ui-drawer-body {
+    padding: var(--space-4);
+    overscroll-behavior: contain;
+  }
+
+  .ui-drawer-footer {
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+
+  .login-screen {
+    align-items: flex-start;
+    padding-top: 18vh;
+  }
+}
+
+/*
+ * Comments: when the list is too narrow for the table, each row becomes a card. This follows
+ * the list's own width, because the sidebar makes it differ from the window width.
+ */
+.comments-groups {
+  container: comments / inline-size;
+}
+
+@container comments (max-width: 940px) {
+  .comments-group-body {
+    overflow-x: visible;
+  }
+
+  .comments-table,
+  .comments-table tbody {
+    display: block;
+  }
+
+  .comments-table thead {
+    display: none;
+  }
+
+  .comments-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'user status'
+      'text text'
+      'reply reply'
+      'when action';
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .comments-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .comments-table tbody td {
+    display: block;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    border: none;
+  }
+
+  .comments-table tbody td.comments-user {
+    grid-area: user;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .comments-table tbody td.comments-status-cell {
+    grid-area: status;
+  }
+
+  .comments-table tbody td.comments-text-cell,
+  .comments-table tbody td.comments-reply-cell {
+    width: auto;
+    max-width: none;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .comments-table tbody td.comments-text-cell {
+    grid-area: text;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .comments-table tbody td.comments-reply-cell {
+    grid-area: reply;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    padding-left: var(--space-2);
+    border-left: 2px solid var(--border);
+  }
+
+  .comments-table tbody td.comments-date-cell {
+    grid-area: when;
+  }
+
+  .comments-table tbody td.comments-actions-col {
+    grid-area: action;
+  }
+
+  .comments-table tbody td[data-empty='true'] {
+    display: none;
+  }
+}
+
+/* ---------- Touch screens (any width) ---------- */
+@media (pointer: coarse) {
+  .ui-btn {
+    min-height: 44px;
+  }
+
+  .ui-btn-sm {
+    min-height: 40px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .ui-input,
+  .ui-select {
+    height: 44px;
+  }
+
+  /* Below 16px, iOS zooms the whole page when a field is focused. */
+  .ui-input,
+  .ui-select,
+  .ui-textarea {
+    font-size: var(--text-md);
+  }
+
+  /* Larger tap area without a larger switch. */
+  .ui-switch::after {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
+
+  .ui-checkbox {
+    width: 22px;
+    height: 22px;
+  }
+
+  .advanced-toggle,
+  .ui-menu-item {
+    min-height: 44px;
+  }
+}
+
+/* Keyboard hints mean nothing without a keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  .kbd-hint {
+    display: none;
+  }
 }

@@ -182,3 +182,10 @@ insta-reply-bot/
 - Every route needs a session except the web files, `/auth/*` and `/healthz`.
 - 10 wrong passwords lock new logins for 15 minutes (global; existing sessions keep working).
 - `PUBLIC_URL` switches to hosted mode: listens on 0.0.0.0, allows only that host and origin, requires a password, and requires Turso in LIVE mode.
+
+## Phone and install (PWA)
+- At 720px and below: top status bar, bottom tabs, comment rows as cards, full-screen side panels.
+- `web/public/`: manifest, icons, `sw.js`, `offline.html`; these are served without login.
+- The service worker never caches data or app files; it only shows `offline.html` when a page cannot load. It is also required for Android notifications.
+- Alerts work only while the app is open. Background push is not built.
+- Every page reloads its data when the app returns to the foreground; unsaved Settings edits are kept.

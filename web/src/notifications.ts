@@ -43,12 +43,19 @@ export async function requestNotificationPermission(): Promise<NotificationStatu
   }
 }
 
-export function sendDesktopNotification(title: string, body: string): boolean {
+export async function sendDesktopNotification(title: string, body: string): Promise<boolean> {
   if (!isDesktopNotificationsEnabled()) {
     return false;
   }
   try {
-    new Notification(title, { body });
+    // Android only allows notifications through the service worker; `new Notification` throws there.
+    const registration =
+      'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    if (registration) {
+      await registration.showNotification(title, { body, icon: '/icons/icon-192.png' });
+    } else {
+      new Notification(title, { body });
+    }
     return true;
   } catch {
     return false;

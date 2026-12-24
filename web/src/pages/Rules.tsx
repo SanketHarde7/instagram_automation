@@ -18,6 +18,7 @@ import { RuleCard } from '../components/rules/RuleCard.js';
 import { RuleDrawer } from '../components/rules/RuleDrawer.js';
 import { formatReelOptionLabel, getReelCaptionById } from '../format.js';
 import { explainError } from '../plainText.js';
+import { useRefreshOnResume } from '../useRefreshOnResume.js';
 
 interface RulesPageProps {
   readonly onChanged: () => void;
@@ -63,6 +64,7 @@ export function RulesPage({ onChanged }: RulesPageProps) {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+  useRefreshOnResume(loadData);
 
   const handleSaved = async () => {
     await loadData();

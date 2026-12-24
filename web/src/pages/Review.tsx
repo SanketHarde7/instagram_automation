@@ -13,6 +13,7 @@ import {
 } from '../components/index.js';
 import { ReviewCard } from '../components/review/ReviewCard.js';
 import { explainError } from '../plainText.js';
+import { useRefreshOnResume } from '../useRefreshOnResume.js';
 
 const REVIEW_POLL_MS = 5_000;
 const TICK_MS = 10_000;
@@ -79,6 +80,7 @@ export function ReviewPage({ onChanged, onOpenRules }: ReviewPageProps) {
       window.clearInterval(timer);
     };
   }, [loadData]);
+  useRefreshOnResume(loadData);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -227,7 +229,7 @@ export function ReviewPage({ onChanged, onOpenRules }: ReviewPageProps) {
     <>
       <PageHeader
         title="Review"
-        purpose="Check close-match comments before sending. Press A to approve or R to reject."
+        purpose="Check close-match comments before sending."
         actions={
           <Button
             variant="ghost"

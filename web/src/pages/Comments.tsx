@@ -40,6 +40,7 @@ import {
   getReelCaptionById,
 } from '../format.js';
 import { explainError, formatFullDateTime } from '../plainText.js';
+import { useRefreshOnResume } from '../useRefreshOnResume.js';
 
 const PAGE_SIZE = 50;
 const COMMENTS_POLL_MS = 10_000;
@@ -139,6 +140,7 @@ export function CommentsPage({
       window.clearInterval(timer);
     };
   }, [loadData]);
+  useRefreshOnResume(loadData);
 
   const filteredItems = useMemo(() => {
     if (!items) return [];
@@ -473,9 +475,16 @@ export function CommentsPage({
                             <td className="comments-date-cell" title={formatFullDateTime(comment.commentedAt)}>
                               {formatFullDateTime(comment.commentedAt)}
                             </td>
-                            <td>{renderCommentStatusBadge(comment.status)}</td>
+                            <td className="comments-status-cell">
+                              {renderCommentStatusBadge(comment.status)}
+                            </td>
                             <td
                               className="comments-reply-cell"
+                              data-empty={
+                                !comment.variationText &&
+                                !comment.manualReplyText &&
+                                !(comment.status === 'skipped' && comment.error)
+                              }
                               title={
                                 comment.variationText ??
                                 comment.manualReplyText ??
@@ -486,7 +495,7 @@ export function CommentsPage({
                                 comment.manualReplyText ??
                                 (comment.status === 'skipped' && comment.error ? comment.error : '—')}
                             </td>
-                            <td className="comments-actions-col">
+                            <td className="comments-actions-col" data-empty={comment.status !== 'failed'}>
                               {comment.status === 'failed' ? (
                                 <Button
                                   variant="primary"

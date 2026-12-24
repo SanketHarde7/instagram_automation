@@ -19,13 +19,13 @@ export function NotificationsCard() {
     if (!nextChecked) {
       setDesktopNotificationsEnabled(false);
       setEnabled(false);
-      toastInfo('Desktop alerts turned off');
+      toastInfo('Alerts turned off');
       return;
     }
 
     if (permission === 'unsupported') {
       toastError(
-        'This browser does not support desktop notifications.',
+        'This browser does not support notifications.',
         'Keep the Dashboard tab open to spot safety alerts right away.',
       );
       return;
@@ -34,7 +34,7 @@ export function NotificationsCard() {
     if (permission === 'granted') {
       setDesktopNotificationsEnabled(true);
       setEnabled(true);
-      toastSuccess('Desktop alerts turned on');
+      toastSuccess('Alerts turned on');
       return;
     }
 
@@ -45,7 +45,7 @@ export function NotificationsCard() {
       if (result === 'granted') {
         setDesktopNotificationsEnabled(true);
         setEnabled(true);
-        toastSuccess('Desktop alerts turned on');
+        toastSuccess('Alerts turned on');
       } else if (result === 'denied') {
         setDesktopNotificationsEnabled(false);
         setEnabled(false);
@@ -59,17 +59,17 @@ export function NotificationsCard() {
     }
   };
 
-  const handleSendTest = () => {
-    const sent = sendDesktopNotification(
+  const handleSendTest = async () => {
+    const sent = await sendDesktopNotification(
       'Reply Studio',
-      'Desktop alerts are working. You will be notified if Instagram blocks replies or your access expires.',
+      'Alerts are working. You will be notified if Instagram blocks replies or your access expires.',
     );
     if (sent) {
       toastSuccess('Test alert sent');
     } else {
       toastError(
         'Could not send the test notification.',
-        'Make sure desktop alerts are turned on and allowed in your browser.',
+        'Make sure alerts are turned on and allowed in your browser.',
       );
     }
   };
@@ -98,14 +98,14 @@ export function NotificationsCard() {
           )}
         </div>
         <span className="switch-row-sub">
-          If you turn this on, your computer shows a notification if Instagram restricts replies or
-          your sign-in expires.
+          If you turn this on, this device shows a notification if Instagram restricts replies or
+          your sign-in expires. Works while the app is open.
         </span>
       </div>
 
       <div className="actions-row">
         {enabled && permission === 'granted' ? (
-          <Button variant="secondary" size="sm" onClick={handleSendTest}>
+          <Button variant="secondary" size="sm" onClick={() => void handleSendTest()}>
             <Bell size={13} aria-hidden="true" />
             Send test
           </Button>

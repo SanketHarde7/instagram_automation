@@ -24,6 +24,7 @@ import { StatusPanel } from '../components/dashboard/StatusPanel.js';
 import { Button, ConfirmDialog, PageHeader, toastError, toastSuccess } from '../components/index.js';
 import { explainError, formatFullDateTime } from '../plainText.js';
 import { getReelCaptionById } from '../format.js';
+import { useRefreshOnResume } from '../useRefreshOnResume.js';
 
 const DATA_POLL_MS = 5_000;
 const TICK_MS = 1_000;
@@ -105,6 +106,7 @@ export function DashboardPage({
       window.clearInterval(timer);
     };
   }, [loadDashboardData]);
+  useRefreshOnResume(loadDashboardData);
 
   // Tick countdowns and relative timestamps every second locally without extra API requests.
   useEffect(() => {

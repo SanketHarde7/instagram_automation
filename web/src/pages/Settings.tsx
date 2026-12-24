@@ -1,5 +1,5 @@
 import { AlertCircle, Save, XCircle } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type SubmitEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import type { ReelDto, ReelSort, SettingsDto } from '../../../src/shared/types.js';
 import { api, fieldIssueMap, formatError } from '../api.js';
 import {
@@ -17,6 +17,7 @@ import { CopyFromTestCard } from '../components/settings/CopyFromTestCard.js';
 import { NotificationsCard } from '../components/settings/NotificationsCard.js';
 import { ReelsPanel } from '../components/settings/ReelsPanel.js';
 import { explainError } from '../plainText.js';
+import { useRefreshOnResume } from '../useRefreshOnResume.js';
 
 type ReplySpeedPreset = 'normal' | 'extra_safe';
 
@@ -98,6 +99,22 @@ export function SettingsPage({ onDirtyChange }: SettingsPageProps) {
     if (!form || !savedForm) return false;
     return !isSameForm(form, savedForm);
   }, [form, savedForm]);
+
+  // Pick up changes saved on another device, but never overwrite edits in progress.
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  useRefreshOnResume(async () => {
+    await loadData();
+    try {
+      const fresh = toFormState(await api.getSettings());
+      if (!isDirtyRef.current) {
+        setSavedForm(fresh);
+        setForm(fresh);
+      }
+    } catch (err) {
+      setLoadError(formatError(err));
+    }
+  });
 
   useEffect(() => {
     onDirtyChange(isDirty);
