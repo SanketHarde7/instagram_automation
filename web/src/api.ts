@@ -22,6 +22,7 @@ import type {
   ReelSort,
   RuleDto,
   RuleMutationDto,
+  SessionDto,
   SettingsDto,
   ValidationIssueDto,
   VariationMutationDto,
@@ -38,6 +39,9 @@ export class ApiError extends Error {
     this.issues = issues;
   }
 }
+
+/** Fired when the server says the session is missing or expired. */
+export const AUTH_EXPIRED_EVENT = 'reply-studio:auth-expired';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
@@ -57,6 +61,9 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !url.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
     const errBody = parsed as Partial<ApiErrorDto> | null;
     const message =
       typeof errBody?.error === 'string' && errBody.error.length > 0
@@ -92,6 +99,10 @@ export function formatError(error: unknown): string {
 }
 
 export const api = {
+  getSession: () => requestJson<SessionDto>('/auth/session'),
+  login: (password: string) =>
+    requestJson<SessionDto>('/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
+  logout: () => requestJson<SessionDto>('/auth/logout', { method: 'POST' }),
   getEngineState: () => requestJson<EngineStateDto>('/engine/state'),
   startEngine: () => requestJson<EngineStateDto>('/engine/start', { method: 'POST' }),
   stopEngine: () => requestJson<EngineStateDto>('/engine/stop', { method: 'POST' }),

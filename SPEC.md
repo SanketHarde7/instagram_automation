@@ -176,3 +176,9 @@ insta-reply-bot/
 - `AUTO_RESUME=true` (server only) restarts the engine after a restart if the user had not pressed Stop; never from paused or blocked.
 - Unexpected errors (such as the database being unreachable) restart the loop with backoff, which re-checks `sending` comments.
 - Next: login, PWA, deploy.
+
+## Cloud hosting: login
+- `APP_PASSWORD` (12+ chars) turns login on. Signed `HttpOnly`, `SameSite=Strict` cookie, 30 days; changing the password ends all sessions. Logout only clears this browser's cookie.
+- Every route needs a session except the web files, `/auth/*` and `/healthz`.
+- 10 wrong passwords lock new logins for 15 minutes (global; existing sessions keep working).
+- `PUBLIC_URL` switches to hosted mode: listens on 0.0.0.0, allows only that host and origin, requires a password, and requires Turso in LIVE mode.

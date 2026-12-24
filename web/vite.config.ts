@@ -15,6 +15,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     proxy: {
+      '/auth': 'http://127.0.0.1:3000',
+      '/ai': 'http://127.0.0.1:3000',
       '/engine': 'http://127.0.0.1:3000',
       '/rules': 'http://127.0.0.1:3000',
       '/comments': 'http://127.0.0.1:3000',

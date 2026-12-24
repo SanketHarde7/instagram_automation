@@ -266,3 +266,8 @@ export interface CopyFromTestResultDto {
   readonly copiedReelRefs: number;
   readonly rematch: RematchSummaryDto;
 }
+
+export interface SessionDto {
+  readonly required: boolean;
+  readonly authenticated: boolean;
+}

@@ -35,12 +35,21 @@ const envSchema = z.object({
     .trim()
     .regex(/^v\d+\.\d+$/, 'GRAPH_API_VERSION must look like v21.0')
     .default('v21.0'),
-  // Hosted database for LIVE mode. Leave empty to keep using data/app.db.
   // On a server: start sending again after a restart if it was running before.
   AUTO_RESUME: z
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // Login password. Optional on your own PC, required when PUBLIC_URL is set.
+  APP_PASSWORD: optionalTrimmedString.refine(
+    (value) => value === undefined || value.length >= 12,
+    'APP_PASSWORD must be at least 12 characters',
+  ),
+  // Set only on a server: the https address people open.
+  PUBLIC_URL: optionalTrimmedString.refine(
+    (value) => value === undefined || (URL.canParse(value) && new URL(value).protocol === 'https:'),
+    'PUBLIC_URL must be an https:// address',
+  ),
   TURSO_DATABASE_URL: optionalTrimmedString,
   TURSO_AUTH_TOKEN: optionalTrimmedString,
   IG_APP_ID: optionalTrimmedString,
@@ -62,6 +71,21 @@ const envSchema = z.object({
         code: 'custom',
         path: ['TURSO_DATABASE_URL'],
         message: 'set both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN, or neither',
+      });
+    }
+    if (env.PUBLIC_URL && !env.APP_PASSWORD) {
+      context.addIssue({
+        code: 'custom',
+        path: ['APP_PASSWORD'],
+        message: 'APP_PASSWORD is required when PUBLIC_URL is set',
+      });
+    }
+    // Free hosts erase their disk on restart. Losing the "replied" records would send twice.
+    if (env.PUBLIC_URL && !env.DRY_RUN && !env.TURSO_DATABASE_URL) {
+      context.addIssue({
+        code: 'custom',
+        path: ['TURSO_DATABASE_URL'],
+        message: 'LIVE mode on a server needs the Turso database',
       });
     }
   });

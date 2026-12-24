@@ -5,8 +5,6 @@ import { createEngine } from '../engine/engine.js';
 import { createInstagramClient } from '../instagram/client.js';
 import { createApp } from './app.js';
 
-const HOST = '127.0.0.1';
-
 async function main(): Promise<void> {
   const env = loadEnv();
   // DRY_RUN always stays on its own local file so a test can never write to the live database.
@@ -47,7 +45,11 @@ async function main(): Promise<void> {
     engine,
     aiPool,
     allowedPort: env.PORT,
+    password: env.APP_PASSWORD,
+    publicUrl: env.PUBLIC_URL,
   });
+  // Only a hosted server (password enforced) listens beyond this computer.
+  const host = env.PUBLIC_URL ? '0.0.0.0' : '127.0.0.1';
 
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
@@ -74,12 +76,12 @@ async function main(): Promise<void> {
     void shutdown('SIGTERM');
   });
 
-  await app.listen({ host: HOST, port: env.PORT });
+  await app.listen({ host, port: env.PORT });
   if (env.AUTO_RESUME) {
     await engine.autoResume();
   }
   console.log(
-    `Server listening on http://${HOST}:${String(env.PORT)} (DRY_RUN=${String(env.DRY_RUN)}, db=${typeof location === 'string' ? location : 'Turso'})`,
+    `Server listening on http://${host}:${String(env.PORT)} (DRY_RUN=${String(env.DRY_RUN)}, db=${typeof location === 'string' ? location : 'Turso'})`,
   );
 }
 

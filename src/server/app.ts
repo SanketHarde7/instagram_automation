@@ -5,7 +5,9 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { createAiPool, type AiPool } from '../ai/pool.js';
 import type { Db } from '../db/client.js';
 import type { Engine } from '../engine/engine.js';
+import { createAuth, readCookie, SESSION_COOKIE } from './auth.js';
 import { registerAiRoutes } from './routes/ai.js';
+import { registerAuthRoutes } from './routes/auth.js';
 import { registerCommentRoutes } from './routes/comments.js';
 import { registerEngineRoutes } from './routes/engine.js';
 import { registerEventRoutes } from './routes/events.js';
@@ -24,6 +26,17 @@ export interface AppDeps {
   readonly now?: () => Date;
   readonly webDistDir?: string;
   readonly sourceTestDbPath?: string;
+  /** When set, everything except the web files and login needs a session. */
+  readonly password?: string | undefined;
+  /** Public https origin when hosted, such as https://name.onrender.com. */
+  readonly publicUrl?: string | undefined;
+}
+
+// Deny by default: a route added later is protected unless it is listed here.
+function isPublicPath(method: string, path: string): boolean {
+  if (path.startsWith('/auth/')) return true;
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  return path === '/' || path === '/index.html' || path.startsWith('/assets/');
 }
 
 function isAllowedHostHeader(hostHeader: string | undefined, allowedPort: number | undefined): boolean {
@@ -95,25 +108,68 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     sourceTestDbPath,
   } = deps;
 
+  const publicUrl = deps.publicUrl ? new URL(deps.publicUrl) : null;
+  const auth = deps.password ? createAuth(deps.password) : null;
+  if (publicUrl && !auth) {
+    throw new Error('A public server must have a password');
+  }
+
   const app = Fastify({ logger: false });
 
-  // Defend against DNS rebinding and cross-site browser requests (no CORS enabled).
+  // Health check for the host's uptime pings: no data, so no checks.
+  app.get('/healthz', () => ({ ok: true }));
+
   app.addHook('onRequest', (request, reply, done) => {
-    if (!isAllowedHostHeader(request.headers.host, allowedPort)) {
+    const path = request.url.split('?', 1)[0] ?? '';
+    if (path === '/healthz') {
+      done();
+      return;
+    }
+
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    if (publicUrl) reply.header('Strict-Transport-Security', 'max-age=31536000');
+
+    // Defend against DNS rebinding and cross-site browser requests (no CORS enabled).
+    const { host, origin } = request.headers;
+    const hostAllowed = publicUrl
+      ? host?.toLowerCase() === publicUrl.host
+      : isAllowedHostHeader(host, allowedPort);
+    if (!hostAllowed) {
       void reply.code(403).send({ error: 'Forbidden host' });
       return;
     }
-    if (!isAllowedOriginHeader(request.headers.origin, allowedPort)) {
+    const originAllowed = publicUrl
+      ? origin === undefined || origin === publicUrl.origin
+      : isAllowedOriginHeader(origin, allowedPort);
+    if (!originAllowed) {
       void reply.code(403).send({ error: 'Forbidden origin' });
       return;
     }
-    if (request.headers['sec-fetch-site'] === 'cross-site') {
+    // Opening a link to the hosted app from another site is fine; background requests are not.
+    const openedFromLink =
+      publicUrl !== null &&
+      request.method === 'GET' &&
+      request.headers['sec-fetch-mode'] === 'navigate' &&
+      request.headers['sec-fetch-dest'] === 'document';
+    if (request.headers['sec-fetch-site'] === 'cross-site' && !openedFromLink) {
       void reply.code(403).send({ error: 'Forbidden cross-site request' });
       return;
     }
+
+    if (auth && !isPublicPath(request.method, path)) {
+      const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+      if (token === null || !auth.isValidToken(token, now())) {
+        void reply.code(401).send({ error: 'Please log in' });
+        return;
+      }
+    }
+    if (!path.startsWith('/assets/')) reply.header('Cache-Control', 'no-store');
     done();
   });
 
+  registerAuthRoutes(app, { auth, secureCookie: publicUrl !== null, now });
   registerEngineRoutes(app, { db, engine, now });
   registerRuleRoutes(app, { db, engine });
   registerCommentRoutes(app, { db, engine });
