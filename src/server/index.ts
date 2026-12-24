@@ -1,0 +1,81 @@
+import { createAiPool } from '../ai/pool.js';
+import { loadEnv } from '../config/env.js';
+import { createDb, resolveDbPath } from '../db/client.js';
+import { createEngine } from '../engine/engine.js';
+import { createInstagramClient } from '../instagram/client.js';
+import { createApp } from './app.js';
+
+const HOST = '127.0.0.1';
+
+async function main(): Promise<void> {
+  const env = loadEnv();
+  const dbPath = resolveDbPath(env.DRY_RUN);
+  const { db, close } = createDb(dbPath);
+
+  const client = createInstagramClient({
+    accessToken: env.IG_ACCESS_TOKEN,
+    apiVersion: env.GRAPH_API_VERSION,
+    appId: env.IG_APP_ID,
+    appSecret: env.IG_APP_SECRET,
+  });
+
+  // Engine never auto-starts on server boot; user clicks Start explicitly.
+  const engine = createEngine({
+    db,
+    client,
+    igUserId: env.IG_USER_ID,
+    ownUsername: env.IG_USERNAME,
+    dryRun: env.DRY_RUN,
+  });
+
+  const aiPool = createAiPool({
+    keysByProvider: {
+      gemini: env.GEMINI_API_KEYS,
+      openrouter: env.OPENROUTER_API_KEYS,
+      groq: env.GROQ_API_KEYS,
+      xai: env.XAI_API_KEYS,
+    },
+  });
+
+  const app = await createApp({
+    db,
+    engine,
+    aiPool,
+    allowedPort: env.PORT,
+  });
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    console.log(`\nReceived ${signal}, shutting down cleanly...`);
+    try {
+      await engine.stop();
+      await app.close();
+      close();
+      process.exit(0);
+    } catch (error) {
+      console.error('Error during shutdown:', error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  };
+
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
+
+  await app.listen({ host: HOST, port: env.PORT });
+  console.log(
+    `Server listening on http://${HOST}:${String(env.PORT)} (DRY_RUN=${String(env.DRY_RUN)}, db=${dbPath})`,
+  );
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+});

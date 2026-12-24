@@ -1,0 +1,1 @@
+ALTER TABLE `reels` ADD `published_at` integer;

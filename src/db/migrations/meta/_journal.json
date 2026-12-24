@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797916979308,
+      "tag": "0000_perpetual_lockheed",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797953660326,
+      "tag": "0001_little_union_jack",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798045860667,
+      "tag": "0002_orange_living_tribunal",
+      "breakpoints": true
+    }
+  ]
+}

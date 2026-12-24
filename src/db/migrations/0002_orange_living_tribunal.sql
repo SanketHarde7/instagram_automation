@@ -1,0 +1,1 @@
+ALTER TABLE `comments` ADD `manual_reply_text` text;
