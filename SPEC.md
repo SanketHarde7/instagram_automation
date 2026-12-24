@@ -166,3 +166,19 @@ insta-reply-bot/
 6. server routes
 7. UI pages
 8. real run on one test reel before enabling all reels
+
+## Cloud hosting (in progress): database
+- `src/db/open.ts`: local files use `better-sqlite3`; Turso uses `libsql` (same synchronous API). Do not use `libsql` for local files: its `close()` keeps the file open (fails on Windows).
+- LIVE uses Turso when `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are both set; DRY_RUN always uses local `data/dry-run.db`.
+- `better-sqlite3` stays installed because Drizzle's driver imports it.
+- Not yet verified against a real Turso database.
+- Single send lock in `engine_state` (`src/engine/lock.ts`, TTL 90 s). It is re-checked right before every claim; a second copy waits.
+- `AUTO_RESUME=true` (server only) restarts the engine after a restart if the user had not pressed Stop; never from paused or blocked.
+- Unexpected errors (such as the database being unreachable) restart the loop with backoff, which re-checks `sending` comments.
+- Next: login, PWA, deploy.
+
+## Cloud hosting: login
+- `APP_PASSWORD` (12+ chars) turns login on. Signed `HttpOnly`, `SameSite=Strict` cookie, 30 days; changing the password ends all sessions. Logout only clears this browser's cookie.
+- Every route needs a session except the web files, `/auth/*` and `/healthz`.
+- 10 wrong passwords lock new logins for 15 minutes (global; existing sessions keep working).
+- `PUBLIC_URL` switches to hosted mode: listens on 0.0.0.0, allows only that host and origin, requires a password, and requires Turso in LIVE mode.

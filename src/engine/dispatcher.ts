@@ -52,6 +52,7 @@ export type CheckBackoffMap = Map<string, CheckFailureEntry>;
 
 export type DispatchResult =
   | { readonly kind: 'idle' }
+  | { readonly kind: 'lock_lost' }
   | { readonly kind: 'waiting_backoff'; readonly retryAfterMs: number }
   | { readonly kind: 'daily_cap_reached'; readonly repliedToday: number; readonly cap: number }
   | {
@@ -110,6 +111,8 @@ export interface DispatchOptions {
   readonly ownUsername: string;
   readonly dryRun: boolean;
   readonly now?: () => Date;
+  /** Must return false if this copy of the app no longer owns the send lock. */
+  readonly confirmLock?: () => boolean;
   readonly checkBackoffMap?: CheckBackoffMap;
 }
 
@@ -790,6 +793,11 @@ export async function dispatchNextComment(options: DispatchOptions): Promise<Dis
       attempts: nextCheckAttempts,
       error: message,
     };
+  }
+
+  // Checked after the last await, immediately before claiming, so two copies cannot both send.
+  if (options.confirmLock && !options.confirmLock()) {
+    return { kind: 'lock_lost' };
   }
 
   const claim = claimNextQueuedComment(db, normalizedOwnUsername, now(), candidate.id);

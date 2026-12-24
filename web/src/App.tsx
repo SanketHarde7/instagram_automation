@@ -4,6 +4,7 @@ import {
   Clock,
   FlaskConical,
   LayoutDashboard,
+  LogOut,
   MessageSquareWarning,
   MessagesSquare,
   Radio,
@@ -120,7 +121,7 @@ function renderSidebarEngineStatus(engineState: EngineStateDto | null) {
   }
 }
 
-export function App() {
+export function App({ onLogout }: { readonly onLogout?: (() => void) | undefined }) {
   const initialHash = parseHashRoute(window.location.hash);
   const [route, setRoute] = useState<Route>(initialHash.route);
   const [commentsStatusFilter, setCommentsStatusFilter] = useState<CommentStatus | ''>(
@@ -303,6 +304,14 @@ export function App() {
             <div className="sidebar-engine-meta">
               {stateError ? 'Server unreachable' : 'Live updates on'}
             </div>
+            {onLogout ? (
+              <button type="button" className="nav-link nav-logout" aria-label="Log out" onClick={onLogout}>
+                <span className="nav-icon" aria-hidden="true">
+                  <LogOut size={18} />
+                </span>
+                <span className="nav-label">Log out</span>
+              </button>
+            ) : null}
           </div>
         </aside>
 
