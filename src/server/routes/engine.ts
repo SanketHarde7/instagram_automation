@@ -2,7 +2,13 @@ import { and, count, eq, gte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from '../../db/client.js';
 import { comments, COMMENT_STATUSES } from '../../db/schema.js';
-import type { Engine, EngineStatus } from '../../engine/engine.js';
+import { SyncUnavailableError, type Engine, type EngineStatus } from '../../engine/engine.js';
+import {
+  InstagramActionBlockError,
+  InstagramNetworkError,
+  InstagramRateLimitError,
+  InstagramTokenError,
+} from '../../instagram/errors.js';
 
 function buildCounts(db: Db, now: Date) {
   const grouped = db
@@ -99,6 +105,27 @@ export function registerEngineRoutes(
   app.post('/engine/stop', async () => {
     const status = await engine.stop();
     return serializeEngineState(status, db, now());
+  });
+
+  app.post('/engine/sync', async (_request, reply) => {
+    try {
+      return await engine.syncNow();
+    } catch (error) {
+      if (
+        error instanceof SyncUnavailableError ||
+        error instanceof InstagramRateLimitError ||
+        error instanceof InstagramActionBlockError ||
+        error instanceof InstagramTokenError
+      ) {
+        return reply.code(409).send({ error: error.message });
+      }
+      const message =
+        error instanceof InstagramNetworkError
+          ? 'Could not reach Instagram. Check your internet and try again.'
+          : 'Sync failed. Try again.';
+      console.error(error instanceof Error ? error.message : String(error));
+      return reply.code(502).send({ error: message });
+    }
   });
 
   app.post('/engine/resume', async () => {

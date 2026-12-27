@@ -40,7 +40,7 @@ import {
   type ManualReplyResult,
   type MatchBatchResult,
 } from './dispatcher.js';
-import { ALREADY_REPLIED_REASON } from '../shared/types.js';
+import { ALREADY_REPLIED_REASON, type SyncResultDto } from '../shared/types.js';
 import { createPollerState, runPollCycle } from './poller.js';
 
 const DEFAULT_IDLE_CHECK_MS = 5_000;
@@ -72,7 +72,12 @@ export interface EngineStatus {
   readonly waitingForConnection: boolean;
 }
 
+/** Sync was refused because Instagram has told the account to back off. */
+export class SyncUnavailableError extends Error {}
+
 export interface Engine {
+  /** Fetches comments and manual replies from Instagram. Never sends anything. */
+  syncNow(): Promise<SyncResultDto>;
   start(): Promise<EngineStatus>;
   stop(): Promise<EngineStatus>;
   /** Stops for a server restart: remembers that the user wants the engine running. */
@@ -139,11 +144,19 @@ export function createEngine(options: EngineOptions): Engine {
     connectionOutageHits = 0;
   }
 
+  // After a restart the database can still say `running` although nothing is running here.
+  function visibleState(): ReturnType<typeof getEngineState> {
+    const state = getEngineState(db);
+    return state.status === 'running' && loopPromise === null
+      ? { ...state, status: 'stopped' }
+      : state;
+  }
+
   function getStatus(): EngineStatus {
     return {
       running: loopPromise !== null,
       dryRun,
-      state: getEngineState(db),
+      state: visibleState(),
       tokenInfo,
       nextReplyAt: nextSendAt !== null ? new Date(nextSendAt) : null,
       failedReelIds: activePollerState ? [...activePollerState.failedReelIds] : [],
@@ -321,23 +334,11 @@ export function createEngine(options: EngineOptions): Engine {
             now,
           });
         } catch (error) {
+          holdAfterReadError(error);
           if (error instanceof InstagramRateLimitError) {
-            applyRateLimitCooldown(db, {
-              errorMessage: error.message,
-              estimatedRegainMin: error.estimatedTimeToRegainAccessMin,
-              now: now(),
-            });
-            logEvent(db, 'warn', `Poll hit rate limit: ${error.message}`, now());
             continue;
           }
-          if (error instanceof InstagramActionBlockError) {
-            applyActionBlock(db, { errorMessage: error.message });
-            logEvent(db, 'error', `Poll hit action block (368): ${error.message}`, now());
-            return;
-          }
-          if (error instanceof InstagramTokenError) {
-            applyTokenPause(db, { errorMessage: error.message });
-            logEvent(db, 'error', `Poll hit token error (190): ${error.message}`, now());
+          if (error instanceof InstagramActionBlockError || error instanceof InstagramTokenError) {
             return;
           }
           const message = error instanceof Error ? error.message : String(error);
@@ -622,7 +623,64 @@ export function createEngine(options: EngineOptions): Engine {
     loopPromise = currentRun;
   }
 
+  /** Applies the same safety holds whether Instagram refused the loop or a manual sync. */
+  function holdAfterReadError(error: unknown): void {
+    if (error instanceof InstagramRateLimitError) {
+      applyRateLimitCooldown(db, {
+        errorMessage: error.message,
+        estimatedRegainMin: error.estimatedTimeToRegainAccessMin,
+        now: now(),
+      });
+      logEvent(db, 'warn', `Poll hit rate limit: ${error.message}`, now());
+    } else if (error instanceof InstagramActionBlockError) {
+      applyActionBlock(db, { errorMessage: error.message });
+      logEvent(db, 'error', `Poll hit action block (368): ${error.message}`, now());
+    } else if (error instanceof InstagramTokenError) {
+      applyTokenPause(db, { errorMessage: error.message });
+      logEvent(db, 'error', `Poll hit token error (190): ${error.message}`, now());
+    }
+  }
+
+  async function runSync(): Promise<SyncResultDto> {
+    const state = getEngineState(db);
+    if (state.status === 'blocked') {
+      throw new SyncUnavailableError('Instagram has blocked replies. Sync is off until you resume.');
+    }
+    if (state.status === 'cooldown' && state.pausedUntil !== null && state.pausedUntil > now()) {
+      throw new SyncUnavailableError('Instagram asked to slow down. Sync again after the wait ends.');
+    }
+    try {
+      const result = await runPollCycle({
+        db,
+        client,
+        igUserId,
+        ownUsername,
+        forceFullSweep: true,
+        now,
+      });
+      matchPendingComments(db);
+      return {
+        newComments: result.newComments,
+        alreadyAnswered: result.skippedAlreadyReplied,
+        failedReels: result.failedReels.length,
+      };
+    } catch (error) {
+      holdAfterReadError(error);
+      throw error;
+    }
+  }
+
+  let activeSync: Promise<SyncResultDto> | null = null;
+
   const engine: Engine = {
+    // Pressing Sync twice shares one run instead of doubling the API calls.
+    syncNow(): Promise<SyncResultDto> {
+      activeSync ??= runSync().finally(() => {
+        activeSync = null;
+      });
+      return activeSync;
+    },
+
     start(): Promise<EngineStatus> {
       if (loopPromise !== null) {
         return Promise.resolve(getStatus());

@@ -189,3 +189,8 @@ insta-reply-bot/
 - The service worker never caches data or app files; it only shows `offline.html` when a page cannot load. It is also required for Android notifications.
 - Alerts work only while the app is open. Background push is not built.
 - Every page reloads its data when the app returns to the foreground; unsaved Settings edits are kept.
+
+## Manual sync
+- `POST /engine/sync` (Sync button on Dashboard and Comments) fetches all tracked reels and matches, also while stopped. It never sends. Same rate-limit, block and token holds as the engine.
+- Automatic fetching happens only while the engine runs.
+- If nothing is running in this process, a stored `running` status is reported as `stopped`.

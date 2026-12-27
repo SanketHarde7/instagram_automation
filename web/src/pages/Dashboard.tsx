@@ -24,6 +24,7 @@ import { StatusPanel } from '../components/dashboard/StatusPanel.js';
 import { Button, ConfirmDialog, PageHeader, toastError, toastSuccess } from '../components/index.js';
 import { explainError, formatFullDateTime } from '../plainText.js';
 import { getReelCaptionById } from '../format.js';
+import { syncFromInstagram } from '../syncNow.js';
 import { useRefreshOnResume } from '../useRefreshOnResume.js';
 
 const DATA_POLL_MS = 5_000;
@@ -150,6 +151,7 @@ export function DashboardPage({
   const handleManualRefresh = async () => {
     setRefreshing(true);
     try {
+      await syncFromInstagram();
       await Promise.all([onRefreshState(), loadDashboardData()]);
     } finally {
       setRefreshing(false);
@@ -205,7 +207,7 @@ export function DashboardPage({
             }}
           >
             <RefreshCw size={14} aria-hidden="true" />
-            Refresh
+            Sync
           </Button>
         }
       />
@@ -218,7 +220,7 @@ export function DashboardPage({
             <div>
               <div className="banner-title">Cannot reach the local server</div>
               <div className="banner-detail">
-                Make sure the app is still running in your terminal, then click Refresh.
+                Make sure the app is still running in your terminal, then click Sync.
               </div>
             </div>
           </div>

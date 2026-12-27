@@ -271,3 +271,9 @@ export interface SessionDto {
   readonly required: boolean;
   readonly authenticated: boolean;
 }
+
+export interface SyncResultDto {
+  readonly newComments: number;
+  readonly alreadyAnswered: number;
+  readonly failedReels: number;
+}

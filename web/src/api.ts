@@ -24,6 +24,7 @@ import type {
   RuleMutationDto,
   SessionDto,
   SettingsDto,
+  SyncResultDto,
   ValidationIssueDto,
   VariationMutationDto,
 } from '../../src/shared/types.js';
@@ -104,6 +105,7 @@ export const api = {
     requestJson<SessionDto>('/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
   logout: () => requestJson<SessionDto>('/auth/logout', { method: 'POST' }),
   getEngineState: () => requestJson<EngineStateDto>('/engine/state'),
+  syncNow: () => requestJson<SyncResultDto>('/engine/sync', { method: 'POST' }),
   startEngine: () => requestJson<EngineStateDto>('/engine/start', { method: 'POST' }),
   stopEngine: () => requestJson<EngineStateDto>('/engine/stop', { method: 'POST' }),
   resumeEngine: () => requestJson<EngineStateDto>('/engine/resume', { method: 'POST' }),

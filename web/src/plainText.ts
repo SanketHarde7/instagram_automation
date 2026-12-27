@@ -301,7 +301,7 @@ export function describeEngineNow(
     headline: 'Ready when you are',
     detail: state.dryRun
       ? 'Test mode is active. Starting will simulate replies safely without posting to Instagram.'
-      : 'Nothing is being sent right now. Your queue stays saved until you press Start.',
+      : 'Nothing is being sent right now. Your queue stays saved until you press Start. Press Sync to fetch new comments and your own replies.',
     nextReplyLabel: 'Next reply',
     nextReplyValue: state.counts.queued > 0 ? `${String(state.counts.queued)} queued` : 'Engine stopped',
     paceNote,

@@ -37,7 +37,7 @@ export function ActivityFeed({ events, error, nowMs }: ActivityFeedProps) {
             <div>
               <div className="banner-title">Could not load activity</div>
               <div className="banner-detail">
-                Make sure the local server is still running, then click Refresh.
+                Make sure the local server is still running, then click Sync.
               </div>
             </div>
           </div>

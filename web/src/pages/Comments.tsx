@@ -40,6 +40,7 @@ import {
   getReelCaptionById,
 } from '../format.js';
 import { explainError, formatFullDateTime } from '../plainText.js';
+import { syncFromInstagram } from '../syncNow.js';
 import { useRefreshOnResume } from '../useRefreshOnResume.js';
 
 const PAGE_SIZE = 50;
@@ -233,6 +234,7 @@ export function CommentsPage({
   const handleManualRefresh = async () => {
     setRefreshing(true);
     try {
+      await syncFromInstagram();
       await loadData();
     } finally {
       setRefreshing(false);
@@ -257,7 +259,7 @@ export function CommentsPage({
             }}
           >
             <RefreshCw size={14} aria-hidden="true" />
-            Refresh
+            Sync
           </Button>
         }
       />
@@ -269,7 +271,7 @@ export function CommentsPage({
             <div>
               <div className="banner-title">Could not load comments</div>
               <div className="banner-detail">
-                Make sure the local server is still running, then click Refresh.
+                Make sure the local server is still running, then click Sync.
               </div>
             </div>
           </div>
