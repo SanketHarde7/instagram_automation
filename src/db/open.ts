@@ -1,5 +1,6 @@
 import BetterSqlite3 from 'better-sqlite3';
 import Libsql from 'libsql';
+import { createReconnectingDatabase } from './remote.js';
 
 export interface RemoteDatabase {
   readonly url: string;
@@ -20,6 +21,11 @@ export function openSqlite(
   options: { readonly?: boolean; fileMustExist?: boolean } = {},
 ): BetterSqlite3.Database {
   if (typeof location === 'string') return new BetterSqlite3(location, options);
-  const remote = new Libsql(location.url, { authToken: location.authToken } as Libsql.Options);
+  const remote = createReconnectingDatabase(
+    () =>
+      new Libsql(location.url, {
+        authToken: location.authToken,
+      } as Libsql.Options),
+  );
   return remote as unknown as BetterSqlite3.Database;
 }
